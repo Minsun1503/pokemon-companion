@@ -30,13 +30,37 @@ scripts, APIs) when they are clearly better; do not do GUI work just to look hum
   letters, so read the field back after `computer type`.
 - Some web apps (React search boxes) ignore `set_value`. If the page puts the search
   in its URL (for example `?q=`), set the URL in the address bar instead of typing.
+- To read the Teams desktop app: if the window is minimized, click its taskbar icon once
+  (a second click on an active window minimizes it again), then `windows get_ui` with
+  control type Text; Electron shows no controls until it is restored. Do not use
+  `app read` for Teams: it opens a separate browser on a Microsoft sign-in page; never
+  sign in there, close it.
 - Teams' message box ignores `set_value` and Telex garbles Vietnamese typing: put the
   text on the clipboard, click the box, paste, check it, then click Send (Enter after a
   paste may not send). Confirm the message appears once in the chat.
 - Excel for the web: to write a cell, type the address in the Name Box, press Enter,
   wait a moment, press Escape, then paste. Clicking a hyperlink cell opens the link
   instead of selecting it. Ctrl+A, Ctrl+C on a table copies it as text to read back.
+  Typed text after the Name Box Enter can land in the Name Box itself (Enter there would
+  define a name): if the Name Box shows stray text, press Escape, never Enter. For the
+  next cells click each cell directly and paste again.
+- Telex also garbles English typed into cells ("has" became "há", "box" became "bõ"),
+  not only Vietnamese. Put every text on the clipboard and paste it, then read it back.
+  `Set-Clipboard` may print an error yet still set the text: check with `Get-Clipboard`.
+- Click coordinates for `computer` are in display pixels, which can differ from the
+  screenshot image size (screenshot 1389x868 on a 1280x800 display: multiply image
+  coordinates by 0.92). An "outside display bounds" error shows the real size; clicks
+  that open the wrong item mean the scale is off.
+- A screenshot taken right after a click can still show the old state (a closed menu or
+  folder still drawn). Check with `get_ui`, the window title or the file on disk before
+  repeating the click; repeating it can open or download something twice.
+- `window_ref` changes after each discovery or activation. In one `batch` run
+  `get_windows`, `get_ui` and the action with `window_step`/`target_step` instead of
+  reusing an old ref.
 - Popup windows often have a read-only address bar; open the link in a main tab.
+- Text inside an inline mail image (a list of codes) is not in UI Automation and is tiny
+  on screen. Click the image, press the expand arrow at its corner for real size, and
+  maximize the window; restore the window size afterwards.
 - On-screen fields can be cut off (a long code shown only partly). Read the
   full value with `get_ui`/`read_text` before using it.
 - Pages that change while you read (a chat assistant still answering) fail versioned
@@ -47,10 +71,29 @@ scripts, APIs) when they are clearly better; do not do GUI work just to look hum
   spot, maximize it, and take a fresh screenshot before any coordinate click: after a
   restore or resize old coordinates land on other controls (a sidebar link can open a
   "leave page?" dialog).
+- Screenshots cover one display only. A window that works through UI Automation but is
+  missing from the screenshot sits on another display: click its taskbar icon, then press
+  `win+shift+right` (or left) with its `window_id` to bring it onto the captured screen.
+- `FOREGROUND_BLOCKED` often means the Claude window is in front: click the app's
+  taskbar icon. When the app has several windows, the taskbar shows thumbnails; click
+  the one you need, then take a fresh screenshot.
 - If a `focus`/`activate` step fails, do not send keys (Ctrl+A, typing, Enter) in that
   turn: they go to whatever has focus. Re-establish focus and verify it first.
 - Refresh with `get_windows` after `STALE_REF`; never guess element ids.
 - Long pages: use `course read_lesson` with offset/version, or Ctrl+F like a person.
+
+## Downloading from Google Drive and checking files
+- Ask first which files to download if the user did not name them; downloads need
+  approval. The folder list is virtualized: scroll before `get_ui` can find a row.
+  Open a folder with UIA `select` then Return (double clicks hit the wrong row).
+- Download: open the folder, Ctrl+A, click the three-dot button in the selection bar
+  and choose Download. The right-click or Shift+F10 menu draws but does not respond.
+  Each download is a `drive-download-*.zip` in Downloads; list the folder to confirm
+  one new zip per folder, then extract into a new folder named by item.
+- To judge many large images, build a contact sheet with `System.Drawing` in the
+  scratchpad and open that instead of the originals.
+- In a shared tracker, write only what is true: a note is fine, but do not fill a field
+  such as "requested from brand (date)" before the request really happened.
 
 ## Web code editors (Google AI Studio, GitHub web editor)
 - `set_value` takes about 8,000 characters and `read_text` about 16,000, and editor
