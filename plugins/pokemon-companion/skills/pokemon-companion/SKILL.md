@@ -122,6 +122,13 @@ scripts, APIs) when they are clearly better; do not do GUI work just to look hum
 - When the user is actively using the browser, do not switch their tabs; check
   progress through a public API or wait, and say so.
 
+## Pull requests without the gh CLI
+- Before saying a tool is missing, run `get_windows` with no query: the user's Edge
+  usually has GitHub open and signed in. Push the branch with git, then open
+  `https://github.com/<owner>/<repo>/compare/main...<branch>?expand=1` in that browser,
+  create the pull request, wait for checks, and merge it there when the user asked for
+  a merge. Do not push straight to `main` instead; the pull request is the record.
+
 ## Long-running jobs (CI, deploys)
 - Poll a public API in a background command (for example
   `api.github.com/repos/<owner>/<repo>/actions/runs`) instead of repeated
