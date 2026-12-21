@@ -256,7 +256,25 @@ public static partial class PokemonWindowsAutomation {
         if (!activated)
             return Obj("ok", false, "activated", false, "code", "FOREGROUND_BLOCKED", "foreground", Foreground(),
                 "error", "Windows blocked foreground activation. Read get_ui in the background using the observed window identity. Do not send physical keyboard input until foreground is verified.");
-        return Obj("ok", true);
+        bool moved = MoveOntoPrimaryScreenIfOffscreen(handle);
+        return Obj("ok", true, "moved_to_primary_screen", moved);
+    }
+    [StructLayout(LayoutKind.Sequential)]
+    struct ScreenRect { public int Left, Top, Right, Bottom; }
+    [DllImport("user32.dll", EntryPoint = "GetWindowRect")] static extern bool GetWindowRectOf(IntPtr window, out ScreenRect rectangle);
+    // A window that is foreground but lies on a monitor outside the primary screen is not visible
+    // on the primary display. Move it onto the primary screen, keeping its size. Returns true if moved.
+    static bool MoveOntoPrimaryScreenIfOffscreen(IntPtr handle) {
+        const int SM_CXSCREEN = 0, SM_CYSCREEN = 1;
+        const uint SWP_NOSIZE = 0x0001, SWP_NOZORDER = 0x0004, SWP_NOACTIVATE = 0x0010;
+        ScreenRect rect;
+        if (!GetWindowRectOf(handle, out rect)) return false;
+        int width = rect.Right - rect.Left, height = rect.Bottom - rect.Top;
+        int primaryWidth = GetSystemMetrics(SM_CXSCREEN), primaryHeight = GetSystemMetrics(SM_CYSCREEN);
+        int centerX = rect.Left + width / 2, centerY = rect.Top + height / 2;
+        bool onPrimary = centerX >= 0 && centerX < primaryWidth && centerY >= 0 && centerY < primaryHeight;
+        if (onPrimary) return false;
+        return SetWindowPos(handle, IntPtr.Zero, 0, 0, 0, 0, SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOSIZE);
     }
     static bool IsForeground(IntPtr handle) {
         IntPtr current = GetForegroundWindow();
