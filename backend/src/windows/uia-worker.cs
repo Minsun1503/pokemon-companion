@@ -19,6 +19,11 @@ public static partial class PokemonWindowsAutomation {
     [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr window, uint flags);
     [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr window);
     [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr window, int command);
+    [DllImport("user32.dll")] static extern bool AttachThreadInput(uint attach, uint to, bool attachFlag);
+    [DllImport("user32.dll")] static extern bool BringWindowToTop(IntPtr window);
+    [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr window, IntPtr insertAfter, int x, int y, int cx, int cy, uint flags);
+    [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
+    [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr window, int index);
     [DllImport("kernel32.dll")] static extern IntPtr OpenProcess(uint access, bool inherit, uint process);
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern bool QueryFullProcessImageName(IntPtr process, uint flags, StringBuilder path, ref uint size);
     [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr handle);
@@ -243,10 +248,48 @@ public static partial class PokemonWindowsAutomation {
         ShowWindow(handle, 9);
         try { CheckWindow(windowId, windowRef); }
         catch (Exception error) { throw new Exception("Window identity changed after the restore attempt. Inspect the window before continuing. " + error.Message); }
-        if (!SetForegroundWindow(handle) && GetForegroundWindow() != handle && GetAncestor(GetForegroundWindow(), 3) != handle)
+        bool activated = SetForegroundWindow(handle) || IsForeground(handle);
+        if (!activated) {
+            BringToFrontWithInputAttached(handle);
+            activated = IsForeground(handle);
+        }
+        if (!activated)
             return Obj("ok", false, "activated", false, "code", "FOREGROUND_BLOCKED", "foreground", Foreground(),
                 "error", "Windows blocked foreground activation. Read get_ui in the background using the observed window identity. Do not send physical keyboard input until foreground is verified.");
         return Obj("ok", true);
+    }
+    static bool IsForeground(IntPtr handle) {
+        IntPtr current = GetForegroundWindow();
+        return current == handle || GetAncestor(current, 3) == handle;
+    }
+    // Used when Windows refuses a plain SetForegroundWindow. It shares input with the current
+    // foreground thread so Windows accepts the change. It sends no keys and no mouse input.
+    // A window that is not topmost is then lifted above other windows without changing its topmost state.
+    static void BringToFrontWithInputAttached(IntPtr handle) {
+        const uint SWP_NOMOVE = 0x0002;
+        const uint SWP_NOSIZE = 0x0001;
+        const int GWL_EXSTYLE = -20;
+        const int WS_EX_TOPMOST = 0x00000008;
+        uint own = GetCurrentThreadId();
+        uint foregroundProcess;
+        uint targetProcess;
+        uint foregroundThread = GetWindowThreadProcessId(GetForegroundWindow(), out foregroundProcess);
+        uint targetThread = GetWindowThreadProcessId(handle, out targetProcess);
+        bool attachedForeground = foregroundThread != 0 && foregroundThread != own && AttachThreadInput(own, foregroundThread, true);
+        bool attachedTarget = targetThread != 0 && targetThread != own && targetThread != foregroundThread && AttachThreadInput(own, targetThread, true);
+        try {
+            BringWindowToTop(handle);
+            SetForegroundWindow(handle);
+            bool topmost = (GetWindowLong(handle, GWL_EXSTYLE) & WS_EX_TOPMOST) != 0;
+            if (!topmost && !IsForeground(handle)) {
+                SetWindowPos(handle, new IntPtr(-1), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE);
+                SetWindowPos(handle, new IntPtr(-2), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE);
+                SetForegroundWindow(handle);
+            }
+        } finally {
+            if (attachedTarget) AttachThreadInput(own, targetThread, false);
+            if (attachedForeground) AttachThreadInput(own, foregroundThread, false);
+        }
     }
     public static object Foreground() {
         var handle = GetForegroundWindow();
