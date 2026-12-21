@@ -9,7 +9,6 @@ import type {PokemonRuntime} from '../pokemon/runtime.js';
 import {instrument} from '../learning/instrument.js';
 import {registerLearning} from './learning.js';
 import {registerResearch} from './research.js';
-import {registerBrowser} from './browser.js';
 import {registerAppInspect} from './app-inspect.js';
 import {registerApp} from './app.js';
 import {registerAssistant} from './assistant.js';
@@ -23,7 +22,6 @@ export function registerAll(server: McpServer, runtime: PokemonRuntime): void {
 	registerWindows(traced, runtime);
 	registerCourse(traced, runtime);
 	registerResearch(traced, runtime);
-	registerBrowser(traced, runtime);
 	registerApi(traced, runtime);
 	registerAppInspect(traced, runtime);
 	registerApp(traced, runtime);

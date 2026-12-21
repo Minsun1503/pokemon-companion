@@ -49,10 +49,6 @@
       "description": "Retrieve verified text passages from an observed Windows document, including batched phrase lookup."
     },
     {
-      "name": "browser",
-      "description": "Read and operate the DOM using bundled Chromium or a local CDP connection."
-    },
-    {
       "name": "api",
       "description": "Watch demonstrations and explicitly reuse encrypted browser-session API requests."
     },
